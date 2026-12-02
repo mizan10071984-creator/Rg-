@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>RG GAMER 2.0</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;overflow:hidden;background:#080808;
+ color:white;font-family:Arial;touch-action:none
+}
+canvas{display:block}
+#lobby{
+ position:fixed;inset:0;z-index:5;
+ background:linear-gradient(150deg,#090909,#260000);
+ display:flex;flex-direction:column;
+ align-items:center;justify-content:center;
+ text-align:center
+}
+.logo{font-size:36px;font-weight:900;color:red}
+#lobby button{
+ background:red;color:white;border:0;
+ padding:17px 55px;border-radius:10px;
+ font-size:20px;font-weight:bold
+}
+#hud{position:fixed;inset:0;pointer-events:none;display:none}
+#top{
+ position:absolute;top:12px;width:100%;
+ text-align:center;font-weight:bold;
+ text-shadow:0 2px 5px black
+}
+#joy{
+ position:absolute;bottom:35px;left:25px;
+ width:125px;height:125px;border-radius:50%;
+ background:#ffffff44;border:2px solid #ffffff55;
+ pointer-events:auto;touch-action:none
+}
+#knob{
+ position:absolute;left:39px;top:39px;
+ width:43px;height:43px;border-radius:50%;
+ background:white
+}
+#look{
+ position:absolute;right:0;bottom:0;
+ width:55%;height:65%;
+ pointer-events:auto;touch-action:none
+}
+#exit{
+ position:absolute;right:15px;top:45px;
+ pointer-events:auto;background:#c90000;
+ color:white;border:0;padding:12px;border-radius:8px
+}
+#loading{
+ position:fixed;inset:0;background:#080808;
+ z-index:8;display:none;
+ align-items:center;justify-content:center;
+ flex-direction:column
+}
+</style>
+</head>
+
+<body>
+
+<div id="lobby">
+ <div class="logo">RG GAMER 2.0</div>
+ <h2>3D BATTLE ROYALE</h2>
+ <p>WELCOME TO RG ISLAND</p>
+ <p>MODE: ISLAND EXPLORATION</p>
+ <p>GRAPHICS: 3D</p>
+ <br>
+ <button onclick="startGame()">START GAME</button>
+</div>
+
+<div id="loading">
+ <h1 style="color:red">RG GAMER 2.0</h1>
+ <h3>LOADING ISLAND...</h3>
+</div>
+
+<div id="hud">
+ <div id="top">RG ISLAND | PLAYER 1</div>
+ <button id="exit" onclick="back()">EXIT</button>
+ <div id="joy"><div id="knob"></div></div>
+ <div id="look"></div>
+</div>
+
+<script type="module">
+import * as THREE from
+'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+let scene,camera,renderer,player;
+let running=false;
+let moveX=0,moveY=0;
+let angle=0;
+let lookPointer=null;
+let lastX=0;
+let lastY=0;
+let clock=new THREE.Clock();
+
+function material(color){
+ return new THREE.MeshStandardMaterial({color});
+}
+
+function box(x,y,z,w,h,d,color){
+ const mesh=new THREE.Mesh(
+  new THREE.BoxGeometry(w,h,d),material(color)
+ );
+ mesh.position.set(x,y,z);
+ mesh.castShadow=true;
+ mesh.receiveShadow=true;
+ scene.add(mesh);
+ return mesh;
+}
+
+function tree(x,z){
+ const trunk=new THREE.Mesh(
+  new THREE.CylinderGeometry(.25,.35,2,8),
+  material(0x654321)
+ );
+ trunk.position.set(x,1,z);
+ scene.add(trunk);
+
+ const leaves=new THREE.Mesh(
+  new THREE.ConeGeometry(1.5,3,8),
+  material(0x176b28)
+ );
+ leaves.position.set(x,3.3,z);
+ leaves.castShadow=true;
+ scene.add(leaves);
+}
+
+function house(x,z){
+ box(x,1.5,z,5,3,5,0xb9a18a);
+ box(x,3.5,z,6,1,6,0x9d2020);
+ box(x,1,z+2.55,1.2,2,0x35,0x333333);
+}
+
+function createPlayer(){
+ player=new THREE.Group();
+
+ const body=new THREE.Mesh(
+  new THREE.CapsuleGeometry(.42,.9,5,10),
+  material(0x161b35)
+ );
+ body.position.y=1.15;
+ body.castShadow=true;
+ player.add(body);
+
+ const head=new THREE.Mesh(
+  new THREE.SphereGeometry(.33,16,16),
+  material(0xd9a17b)
+ );
+ head.position.y=2;
+ player.add(head);
+
+ const shirt=new THREE.Mesh(
+  new THREE.BoxGeometry(.9,.5,.5),
+  material(0xdd1111)
+ );
+ shirt.position.y=1.5;
+ player.add(shirt);
+
+ const leg1=new THREE.Mesh(
+  new THREE.BoxGeometry(.3,.75,.35),
+  material(0x202020)
+ );
+ leg1.position.set(-.23,.38,0);
+ player.add(leg1);
+
+ const leg2=leg1.clone();
+ leg2.position.x=.23;
+ player.add(leg2);
+
+ player.userData.legs=[leg1,leg2];
+ player.position.set(0,0,0);
+ scene.add(player);
+}
+
+function createWorld(){
+ scene=new THREE.Scene();
+ scene.background=new THREE.Color(0x8ac8ed);
+ scene.fog=new THREE.Fog(0x8ac8ed,65,180);
+
+ camera=new THREE.PerspectiveCamera(
+  70,innerWidth/innerHeight,.1,300
+ );
+
+ renderer=new THREE.WebGLRenderer({antialias:true});
+ renderer.setSize(innerWidth,innerHeight);
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+ renderer.shadowMap.enabled=true;
+ renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+ document.body.appendChild(renderer.domElement);
+
+ scene.add(new THREE.HemisphereLight(0xffffff,0x426044,2));
+
+ const sun=new THREE.DirectionalLight(0xffffff,2.5);
+ sun.position.set(30,60,20);
+ sun.castShadow=true;
+ scene.add(sun);
+
+ // Island ground
+ const ground=new THREE.Mesh(
+  new THREE.PlaneGeometry(200,200),
+  material(0x477b36)
+ );
+ ground.rotation.x=-Math.PI/2;
+ ground.receiveShadow=true;
+ scene.add(ground);
+
+ // Road
+ box(0,.025,0,12,.05,150,0x555555);
+
+ // Road markings
+ for(let z=-65;z<70;z+=10){
+  box(0,.06,z,0.3,.03,4,0xffffff);
+ }
+
+ // Trees
+ for(let i=0;i<45;i++){
+  let x=(Math.random()-.5)*100;
+  let z=(Math.random()-.5)*120;
+  if(Math.abs(x)>10) tree(x,z);
+ }
+
+ // Buildings
+ house(-18,-20);
+ house(20,-35);
+ house(-20,25);
+ house(20,45);
+
+ // Rocks
+ for(let i=0;i<20;i++){
+  let x=(Math.random()-.5)*100;
+  let z=(Math.random()-.5)*100;
+  let rock=new THREE.Mesh(
+   new THREE.DodecahedronGeometry(1+Math.random()),
+   material(0x777777)
+  );
+  rock.position.set(x,.7,z);
+  scene.add(rock);
+ }
+
+ createPlayer();
+}
+
+function startGame(){
+ document.getElementById('lobby').style.display='none';
+ document.getElementById('loading').style.display='flex';
+
+ setTimeout(()=>{
+  document.getElementById('loading').style.display='none';
+  document.getElementById('hud').style.display='block';
+
+  if(!scene)createWorld();
+
+  running=true;
+  clock.start();
+  animate();
+ },1500);
+}
+
+function back(){
+ running=false;
+ document.getElementById('hud').style.display='none';
+ document.getElementById('lobby').style.display='flex';
+}
+
+const joy=document.getElementById('joy');
+const knob=document.getElementById('knob');
+
+joy.addEventListener('pointerdown',e=>{
+ joy.setPointerCapture(e.pointerId);
+ joystick(e);
+});
+
+joy.addEventListener('pointermove',e=>{
+ if(e.buttons)joystick(e);
+});
+
+function joystick(e){
+ const r=joy.getBoundingClientRect();
+ let dx=e.clientX-(r.left+r.width/2);
+ let dy=e.clientY-(r.top+r.height/2);
+ const max=40;
+ const len=Math.hypot(dx,dy);
+ if(len>max){dx=dx/len*max;dy=dy/len*max;}
+ knob.style.left=(41+dx)+'px';
+ knob.style.top=(41+dy)+'px';
+ moveX=dx/max;
+ moveY=dy/max;
+}
+
+function stopJoy(){
+ moveX=0;moveY=0;
+ knob.style.left='39px';
+ knob.style.top='39px';
+}
+
+joy.addEventListener('pointerup',stopJoy);
+joy.addEventListener('pointercancel',stopJoy);
+
+const look=document.getElementById('look');
+
+look.addEventListener('pointerdown',e=>{
+ lookPointer=e.pointerId;
+ lastX=e.clientX;
+ lastY=e.clientY;
+ look.setPointerCapture(e.pointerId);
+});
+
+look.addEventListener('pointermove',e=>{
+ if(lookPointer!==e.pointerId)return;
+ let dx=e.clientX-lastX;
+ angle-=dx*.006;
+ lastX=e.clientX;
+ lastY=e.clientY;
+});
+
+look.addEventListener('pointerup',()=>{
+ lookPointer=null;
+});
+
+function animate(){
+ if(!running)return;
+ requestAnimationFrame(animate);
+
+ let dt=Math.min(clock.getDelta(),.05);
+
+ const forward=new THREE.Vector3(
+  -Math.sin(angle),0,-Math.cos(angle)
+ );
+ const right=new THREE.Vector3(
+  Math.cos(angle),0,-Math.sin(angle)
+ );
+
+ let direction=new THREE.Vector3();
+ direction.addScaledVector(forward,-moveY);
+ direction.addScaledVector(right,moveX);
+
+ if(direction.length()>0){
+  direction.normalize();
+  player.position.addScaledVector(direction,8*dt);
+  player.rotation.y=Math.atan2(direction.x,direction.z);
+ }
+
+ // Camera follows player
+ let camOffset=new THREE.Vector3(
+  Math.sin(angle)*8,5,Math.cos(angle)*8
+ );
+
+ let target=player.position.clone().add(
+  new THREE.Vector3(0,1.5,0)
+ );
+
+ camera.position.copy(
+  player.position.clone().add(camOffset)
+ );
+ camera.lookAt(target);
+
+ // Walking animation
+ let moving=moveX!==0||moveY!==0;
+ if(moving){
+  let t=clock.elapsedTime*10;
+  player.userData.legs[0].rotation.x=Math.sin(t)*.6;
+  player.userData.legs[1].rotation.x=-Math.sin(t)*.6;
+ }else{
+  player.userData.legs[0].rotation.x=0;
+  player.userData.legs[1].rotation.x=0;
+ }
+
+ renderer.render(scene,camera);
+}
+
+window.addEventListener('resize',()=>{
+ if(!camera||!renderer)return;
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
