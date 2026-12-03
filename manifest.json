@@ -1,24 +1,24 @@
 {
-  "name": "RG GAMER 2.0 - 3D Battle Royale",
+  "name": " RG GAMER 2.0",
   "short_name": "RG GAMER",
   "description": "An exciting 3D Battle Royale web game.",
-  "start_url": "./index.html",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "orientation": "landscape",
-  "background_color": "#0c2442",
+  "background_color": "#000000",
   "theme_color": "#000000",
+  "orientation": "any",
   "icons": [
     {
       "src": "icon-192.png",
       "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
+      "type": "image/png"
     },
     {
       "src": "icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
     }
   ]
 }
