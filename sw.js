@@ -1,5 +1,5 @@
-const CACHE_NAME = 'rg-gamer-v1';
-const urlsToCache = [
+const CACHE_NAME = 'rg-gamer-cache-v1';
+const ASSETS = [
   './',
   'index.html',
   'manifest.json',
@@ -10,7 +10,7 @@ const urlsToCache = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(urlsToCache);
+      return cache.addAll(ASSETS).catch(err => console.log('Caching error:', err));
     })
   );
 });
