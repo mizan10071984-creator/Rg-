@@ -1,0 +1,2109 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#000000" />
+<title>RG GAMER 2.0 — 3D Battle Royale</title>
+<style>
+  :root {
+    --gold: #ffcc33;
+    --gold-deep: #ff8c1a;
+    --cyan: #2de2ff;
+    --emerald: #22e584;
+    --rose: #ff3b5c;
+    --glass: rgba(10, 14, 24, 0.72);
+    --border: rgba(255, 255, 255, 0.16);
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #000000;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Bengali", sans-serif;
+    color: #ffffff;
+    touch-action: none;
+  }
+
+  /* Viewport wrapper: handles both real landscape and virtual 90deg portrait rotation */
+  #app-stage {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: #000000;
+    overflow: hidden;
+    transform-origin: center center;
+  }
+  body.v-rot #app-stage {
+    width: 100vh;
+    height: 100vw;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) rotate(90deg);
+  }
+
+  #world-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    z-index: 1;
+  }
+
+  /* Pure black splash screen */
+  #splash-screen {
+    position: fixed;
+    inset: 0;
+    background: #000000;
+    z-index: 900;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    transition: opacity 0.45s ease;
+  }
+  #splash-screen.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .brand-emblem {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  .brand-title {
+    font-size: clamp(28px, 6vw, 48px);
+    font-weight: 900;
+    letter-spacing: 3px;
+    background: linear-gradient(180deg, #fff4a3 0%, #ffcc33 48%, #ff7a00 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: 0 0 28px rgba(255, 175, 25, 0.35);
+  }
+  .brand-sub {
+    font-size: 12px;
+    letter-spacing: 2.5px;
+    color: #9fb3c8;
+    text-transform: uppercase;
+  }
+  .load-track {
+    width: min(320px, 72vw);
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+  }
+  .load-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #2de2ff, #ffcc33, #ff7a00);
+    transition: width 0.14s linear;
+  }
+  .splash-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 12px;
+    color: #cbd5e1;
+  }
+  .btn-skip {
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    color: #fff;
+    padding: 5px 12px;
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  /* Login Overlay */
+  #login-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 800;
+    background: radial-gradient(circle at 50% 25%, rgba(255, 150, 45, 0.22), rgba(5, 8, 16, 0.96) 70%);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  #login-screen.active {
+    display: flex;
+  }
+  .login-card {
+    width: min(440px, 94vw);
+    background: rgba(12, 17, 29, 0.9);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 24px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+    backdrop-filter: blur(14px);
+  }
+  .login-title {
+    font-size: 24px;
+    font-weight: 900;
+    text-align: center;
+    color: var(--gold);
+    margin-bottom: 4px;
+  }
+  .login-desc {
+    font-size: 12px;
+    text-align: center;
+    color: #94a3b8;
+    margin-bottom: 18px;
+  }
+  .input-group {
+    margin-bottom: 14px;
+  }
+  .input-group label {
+    display: block;
+    font-size: 12px;
+    color: #cbd5e1;
+    margin-bottom: 6px;
+  }
+  .input-group input {
+    width: 100%;
+    padding: 11px 13px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(2, 6, 14, 0.85);
+    color: #fff;
+    font-size: 14px;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .login-btn-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .btn {
+    border: none;
+    border-radius: 12px;
+    padding: 11px 14px;
+    font-weight: 800;
+    font-size: 13px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: transform 0.12s ease, filter 0.12s ease;
+  }
+  .btn:active {
+    transform: scale(0.97);
+  }
+  .btn-google {
+    background: linear-gradient(135deg, #ffffff, #e2e8f0);
+    color: #0f172a;
+  }
+  .btn-guest {
+    background: linear-gradient(135deg, #ffcc33, #ff7a00);
+    color: #140d00;
+  }
+  .btn-cyan {
+    background: linear-gradient(135deg, #38bdf8, #0284c7);
+    color: #fff;
+  }
+  .btn-green {
+    background: linear-gradient(135deg, #22e584, #059669);
+    color: #042012;
+  }
+  .btn-rose {
+    background: linear-gradient(135deg, #fb7185, #e11d48);
+    color: #fff;
+  }
+  .btn-ghost {
+    background: rgba(255, 255, 255, 0.1);
+    color: #f8fafc;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+  }
+  .ban-box {
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: 12px;
+    background: rgba(225, 29, 72, 0.18);
+    border: 1px solid rgba(251, 113, 133, 0.5);
+    color: #fecdd3;
+    font-size: 12px;
+    display: none;
+  }
+
+  /* Lobby HUD */
+  #lobby-hud {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    pointer-events: none;
+    display: none;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 14px 18px;
+  }
+  #lobby-hud.active {
+    display: flex;
+  }
+  .hud-interactive {
+    pointer-events: auto;
+  }
+  .top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .profile-pill {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 7px 12px;
+    backdrop-filter: blur(10px);
+  }
+  .lv-badge {
+    background: linear-gradient(135deg, #ffcc33, #ff7a00);
+    color: #150d00;
+    font-weight: 900;
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .player-meta {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+  }
+  .player-name {
+    font-weight: 800;
+    font-size: 14px;
+  }
+  .player-uid {
+    font-size: 11px;
+    color: #94a3b8;
+    font-family: monospace;
+  }
+  .wallet-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .wallet-pill {
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 7px 12px;
+    font-size: 13px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    backdrop-filter: blur(10px);
+  }
+  .icon-btn {
+    position: relative;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    color: #fff;
+    border-radius: 12px;
+    padding: 8px 12px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    backdrop-filter: blur(10px);
+  }
+  .mail-badge {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: #ff2e55;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 900;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 10px rgba(255, 46, 85, 0.8);
+  }
+  .mail-badge.show {
+    display: flex;
+  }
+
+  .lobby-bottom {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .side-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .start-box {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+  }
+  .mode-select {
+    background: var(--glass);
+    border: 1px solid var(--border);
+    color: #fff;
+    border-radius: 10px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .btn-start {
+    background: linear-gradient(135deg, #ffcc33, #ff6a00);
+    color: #160c00;
+    font-size: 18px;
+    font-weight: 900;
+    padding: 14px 34px;
+    border-radius: 16px;
+    letter-spacing: 1px;
+    box-shadow: 0 10px 28px rgba(255, 122, 0, 0.45);
+  }
+
+  /* Modals (Mail Box, Outfit/Weapon, Owner Panel) */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 500;
+    background: rgba(2, 6, 15, 0.78);
+    backdrop-filter: blur(8px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+  }
+  .modal-backdrop.open {
+    display: flex;
+  }
+  .modal-card {
+    width: min(640px, 95vw);
+    max-height: 86vh;
+    overflow-y: auto;
+    background: #0d1322;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 18px;
+    padding: 18px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8);
+  }
+  .modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    padding-bottom: 10px;
+  }
+  .modal-title {
+    font-size: 17px;
+    font-weight: 900;
+    color: var(--gold);
+  }
+  .mail-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .mail-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 14px;
+    padding: 12px;
+  }
+  .mail-item.claimed {
+    opacity: 0.58;
+  }
+  .mail-meta h4 {
+    font-size: 14px;
+    font-weight: 800;
+    color: #fff;
+  }
+  .mail-meta p {
+    font-size: 12px;
+    color: #94a3b8;
+    margin-top: 2px;
+  }
+  .mail-reward {
+    font-size: 13px;
+    font-weight: 900;
+    color: var(--cyan);
+    margin-top: 4px;
+  }
+  .choice-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+  }
+  .choice-tile {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 14px;
+    padding: 12px;
+    cursor: pointer;
+    text-align: left;
+  }
+  .choice-tile.active {
+    border-color: var(--gold);
+    background: rgba(255, 204, 51, 0.14);
+  }
+
+  /* Battle HUD */
+  #battle-hud {
+    position: absolute;
+    inset: 0;
+    z-index: 25;
+    pointer-events: none;
+    display: none;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 12px 16px;
+  }
+  #battle-hud.active {
+    display: flex;
+  }
+  .battle-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  .status-pill {
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 800;
+  }
+  .battle-bottom {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 12px;
+  }
+  #joy-zone {
+    width: 118px;
+    height: 118px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    position: relative;
+    pointer-events: auto;
+  }
+  #joy-knob {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #fff3a1, #ff8c1a);
+    position: absolute;
+    top: 37px;
+    left: 37px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+  }
+  .vitals-box {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 190px;
+  }
+  .bar-wrap {
+    height: 12px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.65);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    overflow: hidden;
+  }
+  .hp-fill {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, #22e584, #10b981);
+    transition: width 0.15s ease;
+  }
+  .sh-fill {
+    height: 100%;
+    width: 75%;
+    background: linear-gradient(90deg, #38bdf8, #0284c7);
+    transition: width 0.15s ease;
+  }
+  .action-pad {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    pointer-events: auto;
+  }
+  .act-btn {
+    padding: 12px 14px;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(15, 23, 42, 0.82);
+    color: #fff;
+    font-weight: 900;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .act-fire {
+    background: linear-gradient(135deg, #ff512f, #dd2476);
+    padding: 14px 20px;
+    font-size: 14px;
+  }
+
+  /* Toast */
+  #toast {
+    position: fixed;
+    top: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 950;
+    background: rgba(15, 23, 42, 0.94);
+    border: 1px solid var(--gold);
+    color: #fff;
+    padding: 9px 16px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 800;
+    display: none;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+  }
+  #toast.show {
+    display: block;
+  }
+
+  /* Owner quick modal inputs */
+  .owner-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .owner-grid input, .owner-grid select {
+    width: 100%;
+    padding: 9px 11px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: #060a14;
+    color: #fff;
+    font-size: 12px;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  th, td {
+    padding: 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    text-align: left;
+  }
+  th {
+    color: var(--gold);
+  }
+</style>
+</head>
+<body>
+<div id="app-stage">
+  <canvas id="world-canvas"></canvas>
+
+  <!-- Splash Screen -->
+  <div id="splash-screen">
+    <div class="brand-emblem">
+      <div class="brand-title">RG GAMER 2.0</div>
+      <div class="brand-sub">3D BATTLE ROYALE • SUNSET ARENA</div>
+    </div>
+    <div class="load-track"><div class="load-fill" id="load-fill"></div></div>
+    <div class="splash-actions">
+      <span id="load-label">লোড হচ্ছে... 0%</span>
+      <button class="btn-skip" id="btn-skip-splash">SKIP / স্কিপ</button>
+    </div>
+  </div>
+
+  <!-- Login Screen -->
+  <div id="login-screen">
+    <div class="login-card">
+      <div class="login-title">RG GAMER 2.0</div>
+      <div class="login-desc">Google ID অথবা Guest ID দিয়ে লগইন করুন (৯-ডিজিট UID তৈরি হবে)</div>
+      <div class="input-group">
+        <label for="login-name">Player Name / Nickname</label>
+        <input id="login-name" type="text" placeholder="যেমন: RG_PLAYER" maxlength="20" />
+      </div>
+      <div class="input-group">
+        <label for="login-email">Google Email (ঐচ্ছিক — Google Login-এর জন্য)</label>
+        <input id="login-email" type="email" placeholder="name@gmail.com" />
+      </div>
+      <div class="login-btn-row">
+        <button class="btn btn-google" id="btn-login-google">Google Login</button>
+        <button class="btn btn-guest" id="btn-login-guest">Guest Login</button>
+      </div>
+      <div class="ban-box" id="ban-notice"></div>
+    </div>
+  </div>
+
+  <!-- Lobby HUD -->
+  <div id="lobby-hud">
+    <div class="top-bar">
+      <div class="profile-pill hud-interactive">
+        <span class="lv-badge" id="lv-badge" title="Lv.25">Lv.25</span>
+        <div class="player-meta">
+          <span class="player-name" id="hud-name">RG_PLAYER</span>
+          <span class="player-uid" id="hud-uid">UID: 000000000</span>
+        </div>
+      </div>
+
+      <div class="wallet-row hud-interactive">
+        <div class="wallet-pill">💎 <span id="hud-diamonds">0</span></div>
+        <div class="wallet-pill">🪙 <span id="hud-coins">0</span></div>
+        <button class="icon-btn" id="btn-open-mail">
+          ✉️ Mail Box
+          <span class="mail-badge" id="mail-badge">0</span>
+        </button>
+        <button class="icon-btn" id="btn-rotate-toggle">🔄 Rotate</button>
+        <button class="icon-btn" id="btn-logout">Logout</button>
+      </div>
+    </div>
+
+    <div class="lobby-bottom">
+      <div class="side-stack hud-interactive">
+        <button class="btn btn-ghost" id="btn-open-outfit">👕 Character & Gun</button>
+        <button class="btn btn-ghost" id="btn-open-owner-modal" style="display:none;">👑 Owner Control</button>
+      </div>
+
+      <div class="start-box hud-interactive">
+        <select class="mode-select" id="battle-mode-select">
+          <option value="SOLO">BR RANKED • SOLO</option>
+          <option value="TRAINING">TRAINING • BOT ARENA</option>
+        </select>
+        <button class="btn btn-start" id="btn-start-match">START</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Battle HUD -->
+  <div id="battle-hud">
+    <div class="battle-top">
+      <div class="status-pill">ALIVE: <span id="hud-alive">12</span> | KILLS: <span id="hud-kills">0</span></div>
+      <div class="status-pill" id="hud-weapon-label">GUN: M1887</div>
+      <button class="btn btn-ghost hud-interactive" id="btn-exit-match" style="padding:6px 12px;">Lobby</button>
+    </div>
+
+    <div class="battle-bottom">
+      <div id="joy-zone"><div id="joy-knob"></div></div>
+
+      <div class="vitals-box">
+        <div class="status-pill" style="padding:4px 10px;">HP: <span id="hud-hp">200</span> / 200</div>
+        <div class="bar-wrap"><div class="hp-fill" id="hp-bar"></div></div>
+        <div class="status-pill" style="padding:4px 10px;">SHIELD: <span id="hud-sh">150</span> / 200</div>
+        <div class="bar-wrap"><div class="sh-fill" id="sh-bar"></div></div>
+      </div>
+
+      <div class="action-pad">
+        <button class="act-btn" id="btn-medkit">🩺 Medkit (<span id="hud-medkits">3</span>)</button>
+        <button class="act-btn" id="btn-gloowall">🧱 Gloo (<span id="hud-gloo">3</span>)</button>
+        <button class="act-btn" id="btn-switch-gun">🔫 Gun</button>
+        <button class="act-btn act-fire" id="btn-fire">🔥 FIRE</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Mail Box Modal -->
+<div class="modal-backdrop" id="mail-modal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div class="modal-title">✉️ Mail Box (মেইল বক্স — Admin Rewards)</div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-green" id="btn-claim-all" style="padding:6px 12px;font-size:12px;">CLAIM ALL / সব সংগ্রহ করুন</button>
+        <button class="btn btn-ghost" id="btn-close-mail" style="padding:6px 10px;font-size:12px;">✕</button>
+      </div>
+    </div>
+    <div class="mail-list" id="mail-list"></div>
+  </div>
+</div>
+
+<!-- Character & Gun Modal -->
+<div class="modal-backdrop" id="outfit-modal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div class="modal-title">👕 Character & Weapon Selection</div>
+      <button class="btn btn-ghost" id="btn-close-outfit" style="padding:6px 10px;font-size:12px;">✕</button>
+    </div>
+    <p style="font-size:12px;color:#94a3b8;margin-bottom:8px;">Outfit</p>
+    <div class="choice-grid" id="outfit-grid" style="margin-bottom:14px;"></div>
+    <p style="font-size:12px;color:#94a3b8;margin-bottom:8px;">Primary Weapon</p>
+    <div class="choice-grid" id="weapon-grid"></div>
+  </div>
+</div>
+
+<!-- Owner Modal (when unlocked via /owner or triple tap on Lv.) -->
+<div class="modal-backdrop" id="owner-modal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div class="modal-title">👑 RG GAMER 2.0 — Owner Quick Mail Sender & Ban</div>
+      <button class="btn btn-ghost" id="btn-close-owner" style="padding:6px 10px;font-size:12px;">✕</button>
+    </div>
+    <div id="owner-lock-box">
+      <div class="owner-grid">
+        <input id="owner-pin-input" type="password" placeholder="Owner PIN (RG2026)" />
+        <button class="btn btn-guest" id="btn-unlock-owner">Unlock Owner</button>
+      </div>
+    </div>
+    <div id="owner-panel-body" style="display:none;">
+      <div class="owner-grid">
+        <input id="ow-target" type="text" placeholder="Target UID / Name / Gmail" />
+        <input id="ow-diamonds" type="number" value="1000" placeholder="Diamonds" />
+        <input id="ow-coins" type="number" value="2000" placeholder="MAX Coins" />
+        <input id="ow-title" type="text" value="Owner Diamond Gift" placeholder="Mail Title" />
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+        <button class="btn btn-cyan" id="btn-ow-send-mail">✉️ Send to Mail Box</button>
+        <button class="btn btn-rose" id="btn-ow-ban">🚫 Ban ID/UID</button>
+        <button class="btn btn-green" id="btn-ow-unban">✅ Unban ID/UID</button>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr><th>Name</th><th>UID</th><th>💎</th><th>🪙</th><th>Mail</th><th>Status</th><th>Action</th></tr>
+          </thead>
+          <tbody id="ow-users-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  const STORAGE_KEY = 'RG_GAMER_2_0_STATE_V4';
+  const PENDING_KEY = 'RG_GAMER_2_0_PENDING_MAIL_V4';
+  const CHANNEL_NAME = 'RG_GAMER_2_0_SYNC_CHANNEL';
+  const OWNER_PINS = ['RG2026', '2026', 'RGGAMER2026'];
+
+  const OUTFITS = [
+    { id: 'ALFA_00', name: 'ALFA 00', jacket: 0x1e293b, accent: 0xffcc33, skin: 0xf1c29b },
+    { id: 'RG_SHADOW', name: 'RG Shadow', jacket: 0x111827, accent: 0x22e584, skin: 0xeab68c },
+    { id: 'SUNSET_STRIKER', name: 'Sunset Striker', jacket: 0x7c2d12, accent: 0x38bdf8, skin: 0xf3c69f }
+  ];
+
+  const WEAPONS = [
+    { id: 'M1887', name: 'M1887', dmg: 68, cooldown: 520, color: 0xffcc33 },
+    { id: 'WOODPECKER', name: 'Woodpecker', dmg: 54, cooldown: 340, color: 0x38bdf8 },
+    { id: 'AK_RG', name: 'AK-RG', dmg: 34, cooldown: 145, color: 0xff512f }
+  ];
+
+  function hash9DigitUID(seedStr) {
+    const clean = String(seedStr || 'GUEST').trim().toLowerCase();
+    let h1 = 2166136261;
+    let h2 = 16777619;
+    for (let i = 0; i < clean.length; i++) {
+      const c = clean.charCodeAt(i);
+      h1 ^= c;
+      h1 = Math.imul(h1, 16777619);
+      h2 = (Math.imul(h2, 131) + c + i * 17) >>> 0;
+    }
+    const combined = ((h1 >>> 0) ^ h2) % 900000000;
+    return String(100000000 + combined);
+  }
+
+  function defaultState() {
+    const sampleGuestUid = hash9DigitUID('guest_demo_01');
+    const sampleGoogleUid = hash9DigitUID('google_rg_pro@gmail.com');
+    return {
+      currentUserId: null,
+      ownerUnlocked: false,
+      virtualRotate: null, // null = auto, true = force virtual 90deg, false = normal
+      users: [
+        {
+          id: 'u_demo_guest',
+          uid: sampleGuestUid,
+          name: 'RG_GUEST_01',
+          provider: 'GUEST',
+          email: '',
+          level: 25,
+          diamonds: 250,
+          coins: 5000,
+          banned: false,
+          banReason: '',
+          outfit: 'ALFA_00',
+          weapon: 'M1887',
+          mail: [
+            {
+              id: 'm_welcome_1',
+              title: 'Welcome to RG GAMER 2.0',
+              message: 'স্বাগতম! আপনার শুরু করার বোনাস মেইল বক্সে পাঠানো হয়েছে।',
+              diamonds: 100,
+              coins: 1500,
+              claimed: false,
+              sentAt: new Date().toLocaleTimeString()
+            }
+          ]
+        },
+        {
+          id: 'u_demo_google',
+          uid: sampleGoogleUid,
+          name: 'RG_PRO_GOOGLE',
+          provider: 'GOOGLE',
+          email: 'google_rg_pro@gmail.com',
+          level: 42,
+          diamonds: 1200,
+          coins: 12500,
+          banned: false,
+          banReason: '',
+          outfit: 'RG_SHADOW',
+          weapon: 'WOODPECKER',
+          mail: []
+        }
+      ]
+    };
+  }
+
+  function loadPendingGrants() {
+    try {
+      const raw = localStorage.getItem(PENDING_KEY) || window.name.match(/RG_PENDING=(\[.*?\])/)?.[1];
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function savePendingGrants(arr) {
+    try {
+      localStorage.setItem(PENDING_KEY, JSON.stringify(arr));
+      const cleanName = window.name.replace(/RG_PENDING=\[.*?\]/g, '');
+      window.name = cleanName + 'RG_PENDING=' + JSON.stringify(arr);
+    } catch (_) {}
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return defaultState();
+      const parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.users)) return defaultState();
+      return Object.assign(defaultState(), parsed);
+    } catch (_) {
+      return defaultState();
+    }
+  }
+
+  function saveState(st, broadcast = true) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(st));
+    } catch (_) {}
+    if (broadcast) {
+      try {
+        if (channel) channel.postMessage({ type: 'STATE_UPDATE', ts: Date.now() });
+      } catch (_) {}
+    }
+  }
+
+  let channel = null;
+  try {
+    if ('BroadcastChannel' in window) {
+      channel = new BroadcastChannel(CHANNEL_NAME);
+    }
+  } catch (_) {}
+
+  let state = loadState();
+
+  function applyPendingGrantsToState() {
+    const pending = loadPendingGrants();
+    if (!pending.length) return false;
+    let changed = false;
+    const remaining = [];
+
+    for (const grant of pending) {
+      const q = String(grant.target || '').trim().toLowerCase();
+      let user = state.users.find(
+        (u) =>
+          String(u.uid).toLowerCase() === q ||
+          String(u.id).toLowerCase() === q ||
+          String(u.name).toLowerCase() === q ||
+          (u.email && String(u.email).toLowerCase() === q)
+      );
+
+      if (!user && /^\d{6,12}$/.test(q)) {
+        user = {
+          id: 'u_uid_' + q,
+          uid: q.padStart(9, '0').slice(0, 9),
+          name: 'PLAYER_' + q.slice(-4),
+          provider: 'GUEST',
+          email: '',
+          level: 1,
+          diamonds: 0,
+          coins: 1000,
+          banned: false,
+          banReason: '',
+          outfit: 'ALFA_00',
+          weapon: 'M1887',
+          mail: []
+        };
+        state.users.push(user);
+      }
+
+      if (user) {
+        if (typeof grant.ban === 'boolean') {
+          user.banned = grant.ban;
+          user.banReason = grant.banReason || (grant.ban ? 'Banned by Owner Admin' : '');
+          changed = true;
+        }
+        const d = Number(grant.diamonds || 0);
+        const c = Number(grant.coins || 0);
+        if (d > 0 || c > 0 || grant.toMail) {
+          user.mail = user.mail || [];
+          const exists = user.mail.some((m) => m.id === grant.id);
+          if (!exists) {
+            user.mail.unshift({
+              id: grant.id || 'mail_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+              title: grant.title || 'Owner Diamond & Coin Delivery',
+              message: grant.message || `Owner Admin থেকে পাঠানো রিওয়ার্ড (UID: ${user.uid})`,
+              diamonds: Math.max(0, d),
+              coins: Math.max(0, c),
+              claimed: false,
+              sentAt: grant.sentAt || new Date().toLocaleTimeString()
+            });
+            changed = true;
+          }
+        }
+      } else {
+        remaining.push(grant);
+      }
+    }
+
+    savePendingGrants(remaining);
+    if (changed) {
+      saveState(state, false);
+    }
+    return changed;
+  }
+
+  function getCurrentUser() {
+    if (!state.currentUserId) return null;
+    return state.users.find((u) => u.id === state.currentUserId) || null;
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => el.classList.remove('show'), 2600);
+  }
+
+  /* Screen Rotation & Coordinate Mapping */
+  function isPortraitNow() {
+    return window.innerHeight > window.innerWidth;
+  }
+
+  function updateRotationMode() {
+    let shouldVirtualRot = false;
+    if (state.virtualRotate === true) {
+      shouldVirtualRot = true;
+    } else if (state.virtualRotate === false) {
+      shouldVirtualRot = false;
+    } else {
+      shouldVirtualRot = isPortraitNow();
+    }
+    document.body.classList.toggle('v-rot', shouldVirtualRot);
+    try {
+      if (screen.orientation && screen.orientation.lock) {
+        screen.orientation.lock('landscape').catch(() => {});
+      }
+    } catch (_) {}
+    resizeRenderer();
+  }
+
+  function mapClientToStage(clientX, clientY) {
+    const stage = document.getElementById('app-stage');
+    const rect = stage.getBoundingClientRect();
+    if (!document.body.classList.contains('v-rot')) {
+      return {
+        x: clientX - rect.left,
+        y: clientY - rect.top,
+        width: rect.width,
+        height: rect.height
+      };
+    }
+    // Rotated +90deg around center: localX = clientY - rect.top, localY = rect.right - clientX
+    return {
+      x: clientY - rect.top,
+      y: rect.right - clientX,
+      width: rect.height,
+      height: rect.width
+    };
+  }
+
+  window.addEventListener('resize', updateRotationMode);
+  window.addEventListener('orientationchange', () => setTimeout(updateRotationMode, 120));
+
+  /* Three.js + 2D Fallback World */
+  const canvas = document.getElementById('world-canvas');
+  let renderer = null;
+  let scene = null;
+  let camera = null;
+  let charGroup = null;
+  let gunMesh = null;
+  let useThree = false;
+  const ctx2d = canvas.getContext('2d');
+
+  let mode = 'LOBBY'; // LOBBY | BATTLE
+  let lobbyYaw = 0.25;
+  let isDraggingLobby = false;
+  let lastPointer = { x: 0, y: 0 };
+
+  // Battle entities
+  const battle = {
+    hp: 200,
+    maxHp: 200,
+    shield: 150,
+    maxShield: 200,
+    medkits: 3,
+    gloo: 3,
+    kills: 0,
+    playerPos: { x: 0, y: 0, z: 12 },
+    playerYaw: 0,
+    joyVec: { x: 0, y: 0 },
+    lastShot: 0,
+    bots: [],
+    gloowalls: [],
+    tracers: []
+  };
+
+  function initThree() {
+    try {
+      if (!window.THREE) return false;
+      renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xf97316);
+      scene.fog = new THREE.FogExp2(0xf59e0b, 0.0085);
+
+      camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 300);
+      camera.position.set(0, 2.3, 6.2);
+      camera.lookAt(0, 1.35, 0);
+
+      const hemi = new THREE.HemisphereLight(0xfffbeb, 0x7c2d12, 1.15);
+      scene.add(hemi);
+
+      const sun = new THREE.DirectionalLight(0xffedd5, 1.6);
+      sun.position.set(16, 22, 12);
+      sun.castShadow = true;
+      scene.add(sun);
+
+      // Sunset sky gradient dome & hangar ground
+      const groundGeo = new THREE.CircleGeometry(95, 48);
+      const groundMat = new THREE.MeshStandardMaterial({ color: 0x3f2e26, roughness: 0.85 });
+      const ground = new THREE.Mesh(groundGeo, groundMat);
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      // Sunset mountains silhouette
+      for (let i = 0; i < 10; i++) {
+        const angle = (i / 10) * Math.PI * 2;
+        const dist = 52 + (i % 3) * 8;
+        const mGeo = new THREE.ConeGeometry(16 + (i % 4) * 4, 14 + (i % 3) * 5, 6);
+        const mMat = new THREE.MeshStandardMaterial({ color: 0x5c2d24, roughness: 0.95 });
+        const hill = new THREE.Mesh(mGeo, mMat);
+        hill.position.set(Math.cos(angle) * dist, 6, Math.sin(angle) * dist);
+        scene.add(hill);
+      }
+
+      // Hangar arch frames in lobby
+      for (let z = -6; z <= 6; z += 6) {
+        const archGeo = new THREE.TorusGeometry(7.5, 0.25, 10, 28, Math.PI);
+        const archMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.4 });
+        const arch = new THREE.Mesh(archGeo, archMat);
+        arch.position.set(0, 0, z);
+        scene.add(arch);
+      }
+
+      buildCharacterRig();
+      useThree = true;
+      return true;
+    } catch (_) {
+      useThree = false;
+      return false;
+    }
+  }
+
+  function buildCharacterRig() {
+    if (!scene) return;
+    if (charGroup) scene.remove(charGroup);
+
+    const user = getCurrentUser();
+    const outfit = OUTFITS.find((o) => o.id === (user && user.outfit)) || OUTFITS[0];
+    const wep = WEAPONS.find((w) => w.id === (user && user.weapon)) || WEAPONS[0];
+
+    charGroup = new THREE.Group();
+
+    const skinMat = new THREE.MeshStandardMaterial({ color: outfit.skin, roughness: 0.55 });
+    const jacketMat = new THREE.MeshStandardMaterial({ color: outfit.jacket, roughness: 0.45 });
+    const accentMat = new THREE.MeshStandardMaterial({ color: outfit.accent, roughness: 0.35, metalness: 0.25 });
+    const pantsMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.7 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.6 });
+
+    // Legs
+    const legGeo = new THREE.BoxGeometry(0.24, 0.85, 0.26);
+    const leftLeg = new THREE.Mesh(legGeo, pantsMat);
+    leftLeg.position.set(-0.18, 0.42, 0);
+    leftLeg.castShadow = true;
+    const rightLeg = new THREE.Mesh(legGeo, pantsMat);
+    rightLeg.position.set(0.18, 0.42, 0);
+    rightLeg.castShadow = true;
+    charGroup.add(leftLeg, rightLeg);
+
+    // Sculpted torso + chest contour
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.82, 0.38), jacketMat);
+    torso.position.set(0, 1.24, 0);
+    torso.castShadow = true;
+    const chest = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.34, 0.42), accentMat);
+    chest.position.set(0, 1.44, 0.02);
+    charGroup.add(torso, chest);
+
+    // Arms + geometric tattoo bands
+    const armGeo = new THREE.BoxGeometry(0.2, 0.72, 0.22);
+    const leftArm = new THREE.Mesh(armGeo, skinMat);
+    leftArm.position.set(-0.46, 1.24, 0.08);
+    leftArm.rotation.x = -0.35;
+    const rightArm = new THREE.Mesh(armGeo, skinMat);
+    rightArm.position.set(0.46, 1.24, 0.14);
+    rightArm.rotation.x = -0.55;
+
+    const bandGeo = new THREE.CylinderGeometry(0.125, 0.125, 0.1, 12);
+    const bandL = new THREE.Mesh(bandGeo, accentMat);
+    bandL.position.set(-0.46, 1.18, 0.12);
+    const bandR = new THREE.Mesh(bandGeo, accentMat);
+    bandR.position.set(0.46, 1.18, 0.18);
+    charGroup.add(leftArm, rightArm, bandL, bandR);
+
+    // Head + layered spiky hair
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.46, 0.44), skinMat);
+    head.position.set(0, 1.92, 0);
+    head.castShadow = true;
+    charGroup.add(head);
+
+    const spikeGeo = new THREE.ConeGeometry(0.09, 0.26, 5);
+    const spikeOffsets = [
+      [0, 2.26, 0, 0, 0],
+      [-0.14, 2.22, 0.05, 0.25, 0.3],
+      [0.14, 2.22, 0.05, 0.25, -0.3],
+      [0, 2.22, -0.14, -0.35, 0],
+      [-0.12, 2.18, -0.1, -0.25, 0.25],
+      [0.12, 2.18, -0.1, -0.25, -0.25]
+    ];
+    for (const [sx, sy, sz, rx, rz] of spikeOffsets) {
+      const sp = new THREE.Mesh(spikeGeo, hairMat);
+      sp.position.set(sx, sy, sz);
+      sp.rotation.set(rx, 0, rz);
+      charGroup.add(sp);
+    }
+
+    // Weapon in right hand
+    gunMesh = new THREE.Group();
+    const body = new THREE.Mesh(
+      new THREE.BoxGeometry(0.11, 0.16, 0.85),
+      new THREE.MeshStandardMaterial({ color: wep.color, metalness: 0.5, roughness: 0.3 })
+    );
+    body.position.set(0, 0, 0.25);
+    gunMesh.add(body);
+    gunMesh.position.set(0.46, 1.25, 0.38);
+    charGroup.add(gunMesh);
+
+    scene.add(charGroup);
+  }
+
+  function resizeRenderer() {
+    const stage = document.getElementById('app-stage');
+    if (!stage) return;
+    const w = document.body.classList.contains('v-rot') ? window.innerHeight : window.innerWidth;
+    const h = document.body.classList.contains('v-rot') ? window.innerWidth : window.innerHeight;
+    canvas.width = Math.max(1, Math.floor(w * (window.devicePixelRatio || 1)));
+    canvas.height = Math.max(1, Math.floor(h * (window.devicePixelRatio || 1)));
+    if (renderer && camera) {
+      renderer.setSize(w, h, false);
+      camera.aspect = w / Math.max(1, h);
+      camera.updateProjectionMatrix();
+    }
+  }
+
+  /* Sound effects via Web Audio */
+  function playShotSound(wepId) {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ac = new AudioCtx();
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = wepId === 'M1887' ? 'sawtooth' : 'square';
+      osc.frequency.setValueAtTime(wepId === 'M1887' ? 160 : 240, ac.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(45, ac.currentTime + 0.11);
+      gain.gain.setValueAtTime(0.12, ac.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.12);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start();
+      osc.stop(ac.currentTime + 0.12);
+    } catch (_) {}
+  }
+
+  /* Battle Mode Logic */
+  function startBattle() {
+    const user = getCurrentUser();
+    if (!user) return;
+    mode = 'BATTLE';
+    battle.hp = 200;
+    battle.shield = 150;
+    battle.medkits = 3;
+    battle.gloo = 3;
+    battle.kills = 0;
+    battle.playerPos = { x: 0, y: 0, z: 12 };
+    battle.playerYaw = 0;
+    battle.gloowalls = [];
+    battle.tracers = [];
+    battle.bots = [];
+
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * Math.PI * 2;
+      const r = 10 + (i % 3) * 5;
+      battle.bots.push({
+        id: 'bot_' + i,
+        x: Math.cos(ang) * r,
+        z: Math.sin(ang) * r - 4,
+        hp: 120,
+        alive: true
+      });
+    }
+
+    document.getElementById('lobby-hud').classList.remove('active');
+    document.getElementById('battle-hud').classList.add('active');
+    syncBattleHud();
+    showToast('3D Battle শুরু হয়েছে!');
+  }
+
+  function exitBattleToLobby() {
+    mode = 'LOBBY';
+    document.getElementById('battle-hud').classList.remove('active');
+    document.getElementById('lobby-hud').classList.add('active');
+    if (charGroup) {
+      charGroup.position.set(0, 0, 0);
+      charGroup.rotation.set(0, lobbyYaw, 0);
+    }
+    if (camera) {
+      camera.position.set(0, 2.3, 6.2);
+      camera.lookAt(0, 1.35, 0);
+    }
+    renderAllUI();
+  }
+
+  function syncBattleHud() {
+    const user = getCurrentUser();
+    const wep = WEAPONS.find((w) => w.id === (user && user.weapon)) || WEAPONS[0];
+    const aliveBots = battle.bots.filter((b) => b.alive).length;
+    document.getElementById('hud-alive').textContent = String(aliveBots + 1);
+    document.getElementById('hud-kills').textContent = String(battle.kills);
+    document.getElementById('hud-weapon-label').textContent = 'GUN: ' + wep.name;
+    document.getElementById('hud-hp').textContent = String(Math.max(0, Math.round(battle.hp)));
+    document.getElementById('hud-sh').textContent = String(Math.max(0, Math.round(battle.shield)));
+    document.getElementById('hud-medkits').textContent = String(battle.medkits);
+    document.getElementById('hud-gloo').textContent = String(battle.gloo);
+    document.getElementById('hp-bar').style.width = Math.max(0, (battle.hp / battle.maxHp) * 100) + '%';
+    document.getElementById('sh-bar').style.width = Math.max(0, (battle.shield / battle.maxShield) * 100) + '%';
+  }
+
+  function fireWeapon() {
+    const user = getCurrentUser();
+    const wep = WEAPONS.find((w) => w.id === (user && user.weapon)) || WEAPONS[0];
+    const now = performance.now();
+    if (now - battle.lastShot < wep.cooldown) return;
+    battle.lastShot = now;
+    playShotSound(wep.id);
+
+    // Hit nearest bot in front
+    let hitBot = null;
+    let bestDist = 34;
+    for (const b of battle.bots) {
+      if (!b.alive) continue;
+      const dx = b.x - battle.playerPos.x;
+      const dz = b.z - battle.playerPos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < bestDist) {
+        bestDist = dist;
+        hitBot = b;
+      }
+    }
+
+    if (hitBot) {
+      hitBot.hp -= wep.dmg;
+      battle.tracers.push({
+        x1: battle.playerPos.x,
+        z1: battle.playerPos.z,
+        x2: hitBot.x,
+        z2: hitBot.z,
+        life: 6
+      });
+      if (hitBot.hp <= 0) {
+        hitBot.alive = false;
+        battle.kills += 1;
+        if (user) {
+          user.coins = Number(user.coins || 0) + 150;
+          saveState(state);
+        }
+        showToast('Eliminated! +150 MAX Coin');
+      }
+    }
+    syncBattleHud();
+  }
+
+  function useMedkit() {
+    if (battle.medkits <= 0 || battle.hp >= battle.maxHp) {
+      showToast('Medkit নেই বা HP পূর্ণ আছে');
+      return;
+    }
+    battle.medkits -= 1;
+    battle.hp = Math.min(battle.maxHp, battle.hp + 75);
+    showToast('🩺 Medkit ব্যবহার করা হয়েছে (+75 HP)');
+    syncBattleHud();
+  }
+
+  function deployGlooWall() {
+    if (battle.gloo <= 0) {
+      showToast('Gloo Wall শেষ হয়ে গেছে');
+      return;
+    }
+    battle.gloo -= 1;
+    battle.gloowalls.push({
+      x: battle.playerPos.x,
+      z: battle.playerPos.z - 2.6,
+      life: 14
+    });
+    showToast('🧱 Gloo Wall বসানো হয়েছে');
+    syncBattleHud();
+  }
+
+  function switchGunQuick() {
+    const user = getCurrentUser();
+    if (!user) return;
+    const idx = WEAPONS.findIndex((w) => w.id === user.weapon);
+    const next = WEAPONS[(idx + 1) % WEAPONS.length];
+    user.weapon = next.id;
+    saveState(state);
+    buildCharacterRig();
+    syncBattleHud();
+    showToast('Weapon: ' + next.name);
+  }
+
+  /* Animation Loop */
+  function tick() {
+    if (mode === 'BATTLE') {
+      const speed = 0.22;
+      battle.playerPos.x += battle.joyVec.x * speed;
+      battle.playerPos.z += battle.joyVec.y * speed;
+      battle.playerPos.x = Math.max(-42, Math.min(42, battle.playerPos.x));
+      battle.playerPos.z = Math.max(-42, Math.min(42, battle.playerPos.z));
+
+      if (Math.hypot(battle.joyVec.x, battle.joyVec.y) > 0.1) {
+        battle.playerYaw = Math.atan2(battle.joyVec.x, battle.joyVec.y);
+      }
+
+      // Light bot movement & incoming pressure
+      for (const b of battle.bots) {
+        if (!b.alive) continue;
+        const dx = battle.playerPos.x - b.x;
+        const dz = battle.playerPos.z - b.z;
+        const dist = Math.max(0.1, Math.hypot(dx, dz));
+        if (dist > 8) {
+          b.x += (dx / dist) * 0.04;
+          b.z += (dz / dist) * 0.04;
+        }
+      }
+    }
+
+    if (useThree && renderer && scene && camera) {
+      if (mode === 'LOBBY') {
+        if (charGroup) {
+          charGroup.position.set(0, 0, 0);
+          charGroup.rotation.y = lobbyYaw;
+        }
+      } else if (charGroup) {
+        charGroup.position.set(battle.playerPos.x, 0, battle.playerPos.z);
+        charGroup.rotation.y = battle.playerYaw;
+        camera.position.set(battle.playerPos.x, 4.2, battle.playerPos.z + 7.5);
+        camera.lookAt(battle.playerPos.x, 1.4, battle.playerPos.z - 2);
+      }
+      renderer.render(scene, camera);
+    } else {
+      render2DFallback();
+    }
+
+    requestAnimationFrame(tick);
+  }
+
+  function render2DFallback() {
+    const w = canvas.width;
+    const h = canvas.height;
+    const grad = ctx2d.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, '#1e1b4b');
+    grad.addColorStop(0.55, '#ea580c');
+    grad.addColorStop(1, '#291d18');
+    ctx2d.fillStyle = grad;
+    ctx2d.fillRect(0, 0, w, h);
+
+    ctx2d.fillStyle = '#ffcc33';
+    ctx2d.font = '900 ' + Math.max(18, Math.floor(h * 0.045)) + 'px sans-serif';
+    ctx2d.textAlign = 'center';
+    ctx2d.fillText('RG GAMER 2.0', w / 2, h * 0.22);
+
+    if (mode === 'BATTLE') {
+      ctx2d.fillStyle = '#22e584';
+      ctx2d.beginPath();
+      ctx2d.arc(w / 2 + battle.playerPos.x * 5, h * 0.65 + battle.playerPos.z * 4, 14, 0, Math.PI * 2);
+      ctx2d.fill();
+      for (const b of battle.bots) {
+        if (!b.alive) continue;
+        ctx2d.fillStyle = '#fb7185';
+        ctx2d.beginPath();
+        ctx2d.arc(w / 2 + b.x * 5, h * 0.65 + b.z * 4, 11, 0, Math.PI * 2);
+        ctx2d.fill();
+      }
+    }
+  }
+
+  /* Mail Box & UI Rendering */
+  function claimMailItem(mailId) {
+    const user = getCurrentUser();
+    if (!user || !Array.isArray(user.mail)) return;
+    const item = user.mail.find((m) => m.id === mailId && !m.claimed);
+    if (!item) return;
+
+    item.claimed = true;
+    user.diamonds = Number(user.diamonds || 0) + Number(item.diamonds || 0);
+    user.coins = Number(user.coins || 0) + Number(item.coins || 0);
+    saveState(state);
+    renderAllUI();
+    showToast(`সংগৃহীত হয়েছে: +${item.diamonds} 💎, +${item.coins} 🪙`);
+  }
+
+  function claimAllMail() {
+    const user = getCurrentUser();
+    if (!user || !Array.isArray(user.mail)) return;
+    let totalD = 0;
+    let totalC = 0;
+    let count = 0;
+
+    for (const item of user.mail) {
+      if (!item.claimed) {
+        item.claimed = true;
+        totalD += Number(item.diamonds || 0);
+        totalC += Number(item.coins || 0);
+        count++;
+      }
+    }
+
+    if (count === 0) {
+      showToast('সংগ্রহ করার মতো নতুন কোনো মেইল নেই');
+      return;
+    }
+
+    user.diamonds = Number(user.diamonds || 0) + totalD;
+    user.coins = Number(user.coins || 0) + totalC;
+    saveState(state);
+    renderAllUI();
+    showToast(`${count}টি মেইল থেকে +${totalD} 💎 এবং +${totalC} 🪙 ব্যালেন্সে যোগ হয়েছে!`);
+  }
+
+  function renderMailModal() {
+    const user = getCurrentUser();
+    const listEl = document.getElementById('mail-list');
+    if (!listEl) return;
+    const mails = (user && Array.isArray(user.mail)) ? user.mail : [];
+
+    if (!mails.length) {
+      listEl.innerHTML = '<div style="color:#94a3b8;font-size:13px;padding:16px;text-align:center;">মেইল বক্স ফাঁকা। Admin Panel থেকে ডায়মন্ড বা কয়েন পাঠালে এখানে আসবে।</div>';
+      return;
+    }
+
+    listEl.innerHTML = mails
+      .map(
+        (m) => `
+      <div class="mail-item ${m.claimed ? 'claimed' : ''}">
+        <div class="mail-meta">
+          <h4>${m.title || 'Admin Reward'}</h4>
+          <p>${m.message || ''} • ${m.sentAt || ''}</p>
+          <div class="mail-reward">+${Number(m.diamonds || 0)} 💎 &nbsp;|&nbsp; +${Number(m.coins || 0)} 🪙</div>
+        </div>
+        <div>
+          ${
+            m.claimed
+              ? '<span style="font-size:12px;color:#22e584;font-weight:800;">CLAIMED / সংগৃহীত</span>'
+              : `<button class="btn btn-green" onclick="window.__claimMail('${m.id}')" style="padding:8px 14px;font-size:12px;">CLAIM / সংগ্রহ করুন</button>`
+          }
+        </div>
+      </div>`
+      )
+      .join('');
+  }
+
+  window.__claimMail = claimMailItem;
+
+  function renderOutfitModal() {
+    const user = getCurrentUser();
+    if (!user) return;
+    const oGrid = document.getElementById('outfit-grid');
+    const wGrid = document.getElementById('weapon-grid');
+
+    oGrid.innerHTML = OUTFITS.map(
+      (o) => `
+      <div class="choice-tile ${user.outfit === o.id ? 'active' : ''}" onclick="window.__pickOutfit('${o.id}')">
+        <div style="font-weight:900;font-size:13px;">${o.name}</div>
+        <div style="font-size:11px;color:#94a3b8;margin-top:4px;">3D Lobby & Battle Skin</div>
+      </div>`
+    ).join('');
+
+    wGrid.innerHTML = WEAPONS.map(
+      (w) => `
+      <div class="choice-tile ${user.weapon === w.id ? 'active' : ''}" onclick="window.__pickWeapon('${w.id}')">
+        <div style="font-weight:900;font-size:13px;">${w.name}</div>
+        <div style="font-size:11px;color:#94a3b8;margin-top:4px;">DMG ${w.dmg}</div>
+      </div>`
+    ).join('');
+  }
+
+  window.__pickOutfit = function (id) {
+    const user = getCurrentUser();
+    if (!user) return;
+    user.outfit = id;
+    saveState(state);
+    buildCharacterRig();
+    renderOutfitModal();
+    showToast('Outfit আপডেট হয়েছে');
+  };
+
+  window.__pickWeapon = function (id) {
+    const user = getCurrentUser();
+    if (!user) return;
+    user.weapon = id;
+    saveState(state);
+    buildCharacterRig();
+    renderOutfitModal();
+    syncBattleHud();
+    showToast('Weapon আপডেট হয়েছে: ' + id);
+  };
+
+  function renderOwnerModal() {
+    const lockBox = document.getElementById('owner-lock-box');
+    const bodyBox = document.getElementById('owner-panel-body');
+    const tbody = document.getElementById('ow-users-tbody');
+    if (!lockBox || !bodyBox || !tbody) return;
+
+    if (!state.ownerUnlocked) {
+      lockBox.style.display = 'block';
+      bodyBox.style.display = 'none';
+      return;
+    }
+
+    lockBox.style.display = 'none';
+    bodyBox.style.display = 'block';
+
+    tbody.innerHTML = state.users
+      .map((u) => {
+        const unclaimed = (u.mail || []).filter((m) => !m.claimed).length;
+        return `
+        <tr>
+          <td><strong>${u.name}</strong><br><span style="font-size:10px;color:#94a3b8;">${u.provider}</span></td>
+          <td style="font-family:monospace;">${u.uid}</td>
+          <td>${Number(u.diamonds || 0)}</td>
+          <td>${Number(u.coins || 0)}</td>
+          <td>${unclaimed}</td>
+          <td>${u.banned ? '<span style="color:#fb7185;font-weight:800;">BANNED</span>' : '<span style="color:#22e584;font-weight:800;">ACTIVE</span>'}</td>
+          <td>
+            <button class="btn btn-cyan" style="padding:4px 8px;font-size:11px;" onclick="window.__owFillTarget('${u.uid}')">Select</button>
+          </td>
+        </tr>`;
+      })
+      .join('');
+  }
+
+  window.__owFillTarget = function (uid) {
+    const inp = document.getElementById('ow-target');
+    if (inp) inp.value = uid;
+  };
+
+  function renderAllUI() {
+    const user = getCurrentUser();
+    const loginScreen = document.getElementById('login-screen');
+    const lobbyHud = document.getElementById('lobby-hud');
+    const ownerBtn = document.getElementById('btn-open-owner-modal');
+
+    if (!user) {
+      if (mode === 'LOBBY') {
+        loginScreen.classList.add('active');
+        lobbyHud.classList.remove('active');
+      }
+      return;
+    }
+
+    if (user.banned) {
+      state.currentUserId = null;
+      saveState(state);
+      loginScreen.classList.add('active');
+      lobbyHud.classList.remove('active');
+      const banBox = document.getElementById('ban-notice');
+      if (banBox) {
+        banBox.style.display = 'block';
+        banBox.textContent = `এই অ্যাকাউন্ট (UID: ${user.uid}) ব্যান করা হয়েছে! কারণ: ${user.banReason || 'Owner Admin Ban'}`;
+      }
+      return;
+    }
+
+    loginScreen.classList.remove('active');
+    if (mode === 'LOBBY') {
+      lobbyHud.classList.add('active');
+    }
+
+    document.getElementById('hud-name').textContent = user.name;
+    document.getElementById('hud-uid').textContent = 'UID: ' + user.uid;
+    document.getElementById('lv-badge').textContent = 'Lv.' + (user.level || 25);
+    document.getElementById('hud-diamonds').textContent = Number(user.diamonds || 0).toLocaleString();
+    document.getElementById('hud-coins').textContent = Number(user.coins || 0).toLocaleString();
+
+    const unreadCount = (user.mail || []).filter((m) => !m.claimed).length;
+    const badge = document.getElementById('mail-badge');
+    if (badge) {
+      badge.textContent = String(unreadCount);
+      badge.classList.toggle('show', unreadCount > 0);
+    }
+
+    if (ownerBtn) {
+      ownerBtn.style.display = state.ownerUnlocked ? 'inline-flex' : 'none';
+    }
+
+    renderMailModal();
+    renderOwnerModal();
+  }
+
+  /* Login & Auth Handlers */
+  function performLogin(provider) {
+    const rawName = (document.getElementById('login-name').value || '').trim();
+    const rawEmail = (document.getElementById('login-email').value || '').trim().toLowerCase();
+    const banBox = document.getElementById('ban-notice');
+    if (banBox) banBox.style.display = 'none';
+
+    const seed = provider === 'GOOGLE'
+      ? (rawEmail || rawName || 'google_user_' + Date.now())
+      : (rawName || 'RG_GUEST_' + Math.floor(100 + Math.random() * 899));
+
+    const uid = hash9DigitUID(seed);
+    let user = state.users.find((u) => u.uid === uid || (rawEmail && u.email === rawEmail));
+
+    if (!user) {
+      user = {
+        id: 'u_' + uid,
+        uid: uid,
+        name: rawName || (provider === 'GOOGLE' ? (rawEmail.split('@')[0] || 'GOOGLE_PLAYER') : 'RG_GUEST'),
+        provider: provider,
+        email: provider === 'GOOGLE' ? (rawEmail || 'player@gmail.com') : '',
+        level: 25,
+        diamonds: 150,
+        coins: 3000,
+        banned: false,
+        banReason: '',
+        outfit: 'ALFA_00',
+        weapon: 'M1887',
+        mail: [
+          {
+            id: 'm_init_' + uid,
+            title: 'RG GAMER 2.0 Gift',
+            message: 'আপনার অ্যাকাউন্টের জন্য প্রাথমিক রিওয়ার্ড মেইল বক্সে এসেছে।',
+            diamonds: 100,
+            coins: 1000,
+            claimed: false,
+            sentAt: new Date().toLocaleTimeString()
+          }
+        ]
+      };
+      state.users.push(user);
+    } else if (rawName) {
+      user.name = rawName;
+    }
+
+    if (user.banned) {
+      if (banBox) {
+        banBox.style.display = 'block';
+        banBox.textContent = `এই ID/UID (${user.uid}) ব্যান করা আছে। কারণ: ${user.banReason || 'Owner Admin Ban'}`;
+      }
+      saveState(state);
+      return;
+    }
+
+    state.currentUserId = user.id;
+    saveState(state);
+    applyPendingGrantsToState();
+    buildCharacterRig();
+    renderAllUI();
+    showToast(`লগইন সফল! UID: ${user.uid}`);
+  }
+
+  /* Virtual Joystick for Battle */
+  function bindJoystick() {
+    const zone = document.getElementById('joy-zone');
+    const knob = document.getElementById('joy-knob');
+    if (!zone || !knob) return;
+
+    let activeId = null;
+
+    function updateKnob(clientX, clientY) {
+      const pt = mapClientToStage(clientX, clientY);
+      const rect = zone.getBoundingClientRect();
+      // Compute relative to zone inside stage
+      const stage = document.getElementById('app-stage');
+      const sRect = stage.getBoundingClientRect();
+      const zRect = zone.getBoundingClientRect();
+
+      let zLeft, zTop, zW, zH;
+      if (!document.body.classList.contains('v-rot')) {
+        zLeft = zRect.left - sRect.left;
+        zTop = zRect.top - sRect.top;
+        zW = zRect.width;
+        zH = zRect.height;
+      } else {
+        // In rotated stage, map zRect corners
+        const p1 = mapClientToStage(zRect.left, zRect.top);
+        const p2 = mapClientToStage(zRect.right, zRect.bottom);
+        zLeft = Math.min(p1.x, p2.x);
+        zTop = Math.min(p1.y, p2.y);
+        zW = Math.abs(p2.x - p1.x);
+        zH = Math.abs(p2.y - p1.y);
+      }
+
+      const cx = zLeft + zW / 2;
+      const cy = zTop + zH / 2;
+      const maxR = 36;
+      let dx = pt.x - cx;
+      let dy = pt.y - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+      knob.style.left = (zW / 2 - 22 + dx) + 'px';
+      knob.style.top = (zH / 2 - 22 + dy) + 'px';
+      battle.joyVec.x = dx / maxR;
+      battle.joyVec.y = dy / maxR;
+    }
+
+    zone.addEventListener('pointerdown', (e) => {
+      activeId = e.pointerId;
+      zone.setPointerCapture(activeId);
+      updateKnob(e.clientX, e.clientY);
+    });
+    zone.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== activeId) return;
+      updateKnob(e.clientX, e.clientY);
+    });
+    const resetJoy = (e) => {
+      if (e.pointerId !== activeId) return;
+      activeId = null;
+      knob.style.left = '37px';
+      knob.style.top = '37px';
+      battle.joyVec.x = 0;
+      battle.joyVec.y = 0;
+    };
+    zone.addEventListener('pointerup', resetJoy);
+    zone.addEventListener('pointercancel', resetJoy);
+  }
+
+  /* Lobby 3D Drag Rotation */
+  function bindLobbyDrag() {
+    canvas.addEventListener('pointerdown', (e) => {
+      if (mode !== 'LOBBY') return;
+      isDraggingLobby = true;
+      lastPointer = mapClientToStage(e.clientX, e.clientY);
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!isDraggingLobby || mode !== 'LOBBY') return;
+      const cur = mapClientToStage(e.clientX, e.clientY);
+      const dx = cur.x - lastPointer.x;
+      lastPointer = cur;
+      lobbyYaw += dx * 0.012;
+    });
+    window.addEventListener('pointerup', () => {
+      isDraggingLobby = false;
+    });
+  }
+
+  /* Splash Progression */
+  function startSplash() {
+    const fill = document.getElementById('load-fill');
+    const label = document.getElementById('load-label');
+    const splash = document.getElementById('splash-screen');
+    let pct = 0;
+    let finished = false;
+
+    function finishSplash() {
+      if (finished) return;
+      finished = true;
+      if (fill) fill.style.width = '100%';
+      if (label) label.textContent = 'লোড সম্পন্ন... 100%';
+      splash.classList.add('hidden');
+      setTimeout(() => {
+        splash.style.display = 'none';
+        renderAllUI();
+      }, 450);
+    }
+
+    const iv = setInterval(() => {
+      pct += 8;
+      if (fill) fill.style.width = Math.min(100, pct) + '%';
+      if (label) label.textContent = `লোড হচ্ছে... ${Math.min(100, pct)}%`;
+      if (pct >= 100) {
+        clearInterval(iv);
+        finishSplash();
+      }
+    }, 110);
+
+    setTimeout(() => {
+      clearInterval(iv);
+      finishSplash();
+    }, 2000);
+
+    document.getElementById('btn-skip-splash').addEventListener('click', () => {
+      clearInterval(iv);
+      finishSplash();
+    });
+  }
+
+  /* Wire All Event Listeners */
+  function bindEvents() {
+    document.getElementById('btn-login-google').addEventListener('click', () => performLogin('GOOGLE'));
+    document.getElementById('btn-login-guest').addEventListener('click', () => performLogin('GUEST'));
+
+    document.getElementById('btn-logout').addEventListener('click', () => {
+      state.currentUserId = null;
+      saveState(state);
+      renderAllUI();
+      showToast('লগআউট করা হয়েছে');
+    });
+
+    document.getElementById('btn-rotate-toggle').addEventListener('click', () => {
+      if (state.virtualRotate === null) state.virtualRotate = !document.body.classList.contains('v-rot');
+      else state.virtualRotate = !state.virtualRotate;
+      saveState(state, false);
+      updateRotationMode();
+      showToast(document.body.classList.contains('v-rot') ? 'Landscape Rotation ON' : 'Normal Screen Mode');
+    });
+
+    // Secret triple tap on Lv badge or /owner shortcut to open Owner quick modal
+    let lvTaps = 0;
+    document.getElementById('lv-badge').addEventListener('click', () => {
+      lvTaps++;
+      clearTimeout(bindEvents._lvT);
+      bindEvents._lvT = setTimeout(() => (lvTaps = 0), 700);
+      if (lvTaps >= 3) {
+        lvTaps = 0;
+        document.getElementById('owner-modal').classList.add('open');
+        renderOwnerModal();
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === '/' || (e.shiftKey && e.key === 'O')) {
+        document.getElementById('owner-modal').classList.add('open');
+        renderOwnerModal();
+      }
+    });
+
+    document.getElementById('btn-open-owner-modal').addEventListener('click', () => {
+      document.getElementById('owner-modal').classList.add('open');
+      renderOwnerModal();
+    });
+    document.getElementById('btn-close-owner').addEventListener('click', () => {
+      document.getElementById('owner-modal').classList.remove('open');
+    });
+
+    document.getElementById('btn-unlock-owner').addEventListener('click', () => {
+      const pin = (document.getElementById('owner-pin-input').value || '').trim().toUpperCase();
+      if (OWNER_PINS.includes(pin)) {
+        state.ownerUnlocked = true;
+        saveState(state, false);
+        renderOwnerModal();
+        renderAllUI();
+        showToast('Owner Control আনলক হয়েছে');
+      } else {
+        showToast('ভুল Owner PIN');
+      }
+    });
+
+    document.getElementById('btn-ow-send-mail').addEventListener('click', () => {
+      const target = (document.getElementById('ow-target').value || '').trim();
+      const d = Math.max(0, Number(document.getElementById('ow-diamonds').value || 0));
+      const c = Math.max(0, Number(document.getElementById('ow-coins').value || 0));
+      const title = (document.getElementById('ow-title').value || '').trim() || 'Owner Diamond Gift';
+      if (!target) {
+        showToast('Target UID বা Name দিন');
+        return;
+      }
+      const pending = loadPendingGrants();
+      pending.push({
+        id: 'mail_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        target: target,
+        diamonds: d,
+        coins: c,
+        title: title,
+        message: `Owner Admin থেকে ${d} 💎 এবং ${c} 🪙 পাঠানো হয়েছে।`,
+        toMail: true,
+        sentAt: new Date().toLocaleTimeString()
+      });
+      savePendingGrants(pending);
+      applyPendingGrantsToState();
+      saveState(state, true);
+      renderAllUI();
+      showToast(`মেইল বক্সে পাঠানো হয়েছে: +${d} 💎, +${c} 🪙`);
+    });
+
+    document.getElementById('btn-ow-ban').addEventListener('click', () => {
+      const target = (document.getElementById('ow-target').value || '').trim();
+      if (!target) return;
+      const pending = loadPendingGrants();
+      pending.push({
+        id: 'ban_' + Date.now(),
+        target: target,
+        ban: true,
+        banReason: 'Banned by RG GAMER 2.0 Owner'
+      });
+      savePendingGrants(pending);
+      applyPendingGrantsToState();
+      saveState(state, true);
+      renderAllUI();
+      showToast('ID ব্যান করা হয়েছে: ' + target);
+    });
+
+    document.getElementById('btn-ow-unban').addEventListener('click', () => {
+      const target = (document.getElementById('ow-target').value || '').trim();
+      if (!target) return;
+      const pending = loadPendingGrants();
+      pending.push({
+        id: 'unban_' + Date.now(),
+        target: target,
+        ban: false,
+        banReason: ''
+      });
+      savePendingGrants(pending);
+      applyPendingGrantsToState();
+      saveState(state, true);
+      renderAllUI();
+      showToast('ID আনব্যান করা হয়েছে: ' + target);
+    });
+
+    // Mail Modal
+    document.getElementById('btn-open-mail').addEventListener('click', () => {
+      applyPendingGrantsToState();
+      renderAllUI();
+      document.getElementById('mail-modal').classList.add('open');
+    });
+    document.getElementById('btn-close-mail').addEventListener('click', () => {
+      document.getElementById('mail-modal').classList.remove('open');
+    });
+    document.getElementById('btn-claim-all').addEventListener('click', claimAllMail);
+
+    // Outfit Modal
+    document.getElementById('btn-open-outfit').addEventListener('click', () => {
+      renderOutfitModal();
+      document.getElementById('outfit-modal').classList.add('open');
+    });
+    document.getElementById('btn-close-outfit').addEventListener('click', () => {
+      document.getElementById('outfit-modal').classList.remove('open');
+    });
+
+    // Battle Controls
+    document.getElementById('btn-start-match').addEventListener('click', startBattle);
+    document.getElementById('btn-exit-match').addEventListener('click', exitBattleToLobby);
+    document.getElementById('btn-fire').addEventListener('click', fireWeapon);
+    document.getElementById('btn-medkit').addEventListener('click', useMedkit);
+    document.getElementById('btn-gloowall').addEventListener('click', deployGlooWall);
+    document.getElementById('btn-switch-gun').addEventListener('click', switchGunQuick);
+
+    // Cross-tab / storage listeners
+    window.addEventListener('storage', (e) => {
+      if (e.key === STORAGE_KEY || e.key === PENDING_KEY) {
+        state = loadState();
+        applyPendingGrantsToState();
+        renderAllUI();
+      }
+    });
+
+    if (channel) {
+      channel.onmessage = () => {
+        state = loadState();
+        applyPendingGrantsToState();
+        renderAllUI();
+      };
+    }
+
+    setInterval(() => {
+      const fresh = loadState();
+      const prevUserId = state.currentUserId || fresh.currentUserId;
+      state = Object.assign(fresh, { currentUserId: prevUserId || fresh.currentUserId });
+      if (applyPendingGrantsToState()) {
+        renderAllUI();
+      } else {
+        renderAllUI();
+      }
+    }, 1000);
+  }
+
+  /* Boot */
+  updateRotationMode();
+  initThree();
+  bindJoystick();
+  bindLobbyDrag();
+  bindEvents();
+  applyPendingGrantsToState();
+  startSplash();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+          </html>
